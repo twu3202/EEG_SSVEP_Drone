@@ -12,3 +12,4 @@ build/
 .kotlin/
 local.properties
 .idea/
+docs/tello_control_stack.md
