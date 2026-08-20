@@ -1,0 +1,13 @@
+# core — decoders + benchmark
+numpy<2.0
+scipy
+matplotlib
+
+# stimulus presentation (M1) + online loop
+PyQt6
+pyqtgraph
+
+# drone (M4) — official Tello SDK python wrapper, works on macOS
+djitellopy
+
+# EEG acquisition is reused from ~/Projects/EEG_MI/cap32_acquisition/

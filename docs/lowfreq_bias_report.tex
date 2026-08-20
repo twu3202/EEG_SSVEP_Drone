@@ -1,0 +1,261 @@
+\documentclass[11pt]{ctexart}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{siunitx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{mdframed}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\sisetup{detect-all, per-mode=symbol}
+
+\definecolor{good}{HTML}{2E7D46}
+\definecolor{bad}{HTML}{B23B3B}
+\definecolor{warn}{HTML}{9A6A00}
+\newcommand{\cmd}[1]{\texttt{\small #1}}
+\captionsetup{font=small}
+
+\title{\bfseries SSVEP 误判持续落向低频的成因\\—— 1/f 噪声地板偏置与 $\alpha$ 节律的分离}
+\author{基于本被试 EEG\_Drone 标定数据的实测分析}
+\date{2026年7月31日}
+
+\begin{document}
+\maketitle
+
+\begin{mdframed}[backgroundcolor=black!4,linewidth=0pt]
+\textbf{结论先行.} 在本被试自己的数据上,两个机制\textbf{同时存在},但量级差别很大:
+
+\begin{itemize}\setlength\itemsep{2pt}
+\item \textbf{主因是 1/f 噪声地板偏置(与 $\alpha$ 节律无关)。} CCA/FBCCA 的判据 $\rho$ 本质是一个
+      \emph{方差占比}, 因此 $\arg\max_f$ 实际在比较各候选频率处的\emph{绝对功率}。
+      在 $S(f)\propto f^{-\alpha}$ 的非周期背景下可以证明噪声地板
+      $\rho_{\text{noise}}(f)\propto f^{-\alpha/2}$ —— 单调下降。实测斜率
+      $-0.95 \sim -1.11$,与\emph{独立}拟合出的 $\alpha=1.79\sim2.34$ 的预测值
+      吻合到 $0.06$ 以内。8\,Hz 的噪声地板比 15.7\,Hz 高 \textbf{1.7--1.9 倍}。
+\item \textbf{$\alpha$ 是叠加在其上的第二个峰,不是主因。} 本被试
+      $\text{IAF}=\SI{10.00}{\hertz}$;在\emph{唯一一个无混淆的} session(solo 模式,
+      同一时刻只有被注视的色块在闪)中,"偏离幂律的超出量"峰值落在 \SI{10.0}{\hertz},
+      与独立测得的 IAF 精确对上。但超出量只有 $+19.7\%$,远小于 1/f 造成的 $+71\%$。
+\item \textbf{关键推论:} 误判落到哪个频率,取决于\emph{目标频率集相对 IAF 的位置}。
+      12 类集(8.0--15.7)里最低三个挤在 IAF 以下 $\Rightarrow$ 1/f 主导,误判摊在最低三档(71.6\%);
+      4 类集(8.57/10/12/15)里 10.0 恰好压在 IAF 上 $\Rightarrow$ $\alpha$ 反超,单独吃掉 66.7\%。
+\item \textbf{因此"说话导致误判"最可能的通路是 B 而非 A:} 说话使真目标的 SSVEP 塌陷,
+      而\emph{本来就一直存在}的低频偏置接管兜底。偏置不是说话造成的 —— 本报告的数据全部采自
+      无人说话的条件下,偏置依然是这个量级。
+\end{itemize}
+\end{mdframed}
+
+\section{问题}
+
+在 4--5\,秒 SSVEP 无人机控制中,\textbf{旁人说话时误判显著增多,且几乎固定落到 8\,Hz,
+偶尔落到 9\,Hz}。直觉解释是:跨模态注意转移(视觉$\to$听觉)使枕顶 $\alpha$ 上升,
+8\,Hz 附近功率抬高,分类器被带偏。
+
+这个解释成立,但存在一个更平凡、且预测完全相同症状的竞争假设,两者的\emph{修法相反},
+因此必须先分开:
+
+\begin{center}
+\begin{tabular}{@{}p{2.6cm}p{5.4cm}p{5.6cm}@{}}
+\toprule
+ & \textbf{A. $\alpha$ 抬升} & \textbf{B. 1/f 噪声地板偏置} \\
+\midrule
+机制 & 跨模态门控使枕区 8--13\,Hz 功率主动上升 & $\rho$ 是方差占比,$\arg\max$ 在比绝对功率;非周期背景本身随 $f$ 下降 \\
+预测 & 误判以 \textbf{IAF 为中心}聚集 & 误判\textbf{单调偏向集合最低端} \\
+是否需要说话 & 需要 & \textbf{不需要},基线就存在 \\
+修法 & 需要\textbf{相位}信息(TRCA/TDCA);正弦参考的 CCA 对相位完全不敏感 & \textbf{逐频率归一化},改动极小 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{1/f 偏置的推导}
+
+设 $z=w^\top X$ 为空间滤波后的一维信号,$P_Y$ 为投影到
+$\{\sin,\cos\}$ 在 $f,2f,\dots,N_hf$ 上张成的子空间,则
+\begin{equation}
+\rho^2(f)=\max_w \frac{\lVert P_Y z\rVert^2}{\lVert z\rVert^2}
+\;\approx\; \frac{\sum_{h=1}^{N_h}\hat S(hf)}{\sum_{\text{all}}\hat S}.
+\end{equation}
+分母对所有候选频率是\textbf{同一个数}(同一段信号的总功率),因此 $\arg\max_f$ 退化成
+比较各候选频率及其谐波处的绝对功率,而\emph{不是}在比较"有没有窄峰"。这一步是偏置的全部来源。
+
+代入非周期背景 $S(f)\propto f^{-\alpha}$:
+\begin{equation}
+\sum_{h=1}^{N_h}(hf)^{-\alpha}=f^{-\alpha}\underbrace{\sum_{h=1}^{N_h}h^{-\alpha}}_{\text{与 } f \text{ 无关}}
+\quad\Longrightarrow\quad
+\boxed{\;\rho_{\text{noise}}(f)\propto f^{-\alpha/2}\;}
+\end{equation}
+谐波求和项完全从 $f$ 中分离出去。这给出一个\textbf{可证伪的定量预测}:
+在 log--log 坐标下噪声地板应是直线,斜率恰为 $-\alpha/2$,而 $\alpha$ 可以从 PSD
+\emph{独立}拟合得到。下一节就是检验这一条。
+
+\section{方法:不需要 idle 数据的 idle 直方图}
+
+教科书做法是拿无刺激段跑一遍分类器、对 $\arg\max$ 做直方图。我们没有 idle 录段,
+但有一个\textbf{精确的替代}:
+
+\begin{mdframed}[backgroundcolor=black!4,linewidth=0pt]
+\textbf{把真实类别从候选集里剔掉,再取 $\arg\max$。}
+对该 epoch 而言正确答案已被构造性地移除,胜出者完全由噪声地板决定 —— 这正是 idle
+epoch 所测量的东西。而且它用上了\emph{每一个}已有试次,不需要重新采集。
+\end{mdframed}
+
+噪声地板 $\mu_0(f)$ 则直接由\textbf{非目标候选}的 $\rho$ 统计得到(每个频率
+$n\approx110$ 个样本)。实现见 \cmd{src/ssvep/bias\_diag.py}。
+
+\paragraph{数据.} 本被试 32 导干电极帽,分析用 10 个后部通道
+(P7/P3/PZ/P4/P8/PO3/PO4/O1/OZ/O2),$f_s=\SI{250}{\hertz}$,FBCCA($N_h=5$,5 子带,
+$a=1.25$,$b=0.25$),预处理 CAR + 6--45\,Hz 带通 + 50\,Hz 陷波。
+\textbf{全部数据采集于无人说话条件下。}
+第三个 session(\cmd{164720})因链路故障整段录成全零,已剔除 —— 这也是 \cmd{calibrate.py}
+后来加入"拒绝保存全常数数据"检查的原因。
+
+\begin{mdframed}[backgroundcolor=bad!8,linewidth=0pt]
+\textbf{一个必须先排除的混淆:solo 模式.} 若标定时\emph{所有}色块同时闪烁,则某个候选频率
+处的"噪声"里含有\textbf{未被注视色块产生的真实 SSVEP},其超出量就不能归因于内源 $\alpha$。
+按 git 记录,solo(只显示被提示的目标)是在 \cmd{478046f}(07-25 16:05)引入的:
+
+\begin{center}\small
+\begin{tabular}{@{}lccl@{}}
+\toprule
+Session & 采集时刻 & solo & 对 $\alpha$ 证据的影响 \\
+\midrule
+A \cmd{150031} & 15:00 & \textcolor{bad}{\textbf{否}} & \textcolor{bad}{超出量被未注视闪烁污染,\textbf{不可用}} \\
+B \cmd{171821} & 17:18 & \textcolor{good}{\textbf{是}} & \textcolor{good}{干净 —— $\alpha$ 结论仅依据此 session} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{1/f 结论不受此影响}(单调趋势与斜率吻合在两个 session 中都成立);
+受影响的只有"超出量是否为 $\alpha$"这一条。
+\end{mdframed}
+
+\section{结果}
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textbf{Session A} \cmd{150031} & \textbf{Session B} \cmd{171821} \\
+\midrule
+目标频率      & 8.0--15.7\,Hz,12 类,步进 0.7 & 8.57 / 10 / 12 / 15\,Hz,4 类 \\
+窗长 / 试次   & 3.0\,s / 120 & 2.0\,s / 60 \\
+FBCCA 准确率  & 13.3\%(随机 8.3\%) & 36.7\%(随机 25.0\%) \\
+\midrule
+$\rho_0$ log-log 斜率        & $-0.948$ & $-1.111$ \\
+$\Rightarrow$ 隐含 $\alpha$  & 1.90 & 2.22 \\
+PSD 独立拟合 $\alpha$        & \textbf{1.79} & \textbf{2.34} \\
+$\Rightarrow$ 预测斜率       & \textbf{$-0.896$} & \textbf{$-1.172$} \\
+\textbf{预测 vs 实测之差}    & \textcolor{good}{\textbf{0.052}} & \textcolor{good}{\textbf{0.061}} \\
+\midrule
+$\rho_0$(最低频)/$\rho_0$(最高频) & $1.73\times$ & $1.71\times$ \\
+solo(仅注视目标闪烁)      & \textcolor{bad}{否} & \textcolor{good}{是} \\
+最大偏离幂律超出量          & \textcolor{bad}{$+7.1\%$ @ 10.1\,Hz(混淆)} & $+19.7\%$ @ \textbf{10.0\,Hz} \\
+剔除真类后 argmax 最低 1/3 占比 & \textbf{82.5\%}(均匀 33.3\%) & 见下 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Session A(12 类).} 误判落点单调偏向低频:8.0/8.7/9.4 三档合计吃掉
+\textbf{71.6\%},而 13.6/15.0/15.7 三档合计 \textbf{0\%}。这是 1/f 的特征形状,
+不是以 IAF 为中心的形状。
+
+该 session 的超出量在 8.7--12.9\,Hz 之间普遍为正($+3.8\%\sim+7.1\%$)而非集中于单一峰,
+这与"所有 12 个色块同时在闪、每个候选频率都有未注视 SSVEP 垫底"是一致的。
+\textbf{因此不把它当作 $\alpha$ 的证据。}
+
+\paragraph{Session B(4 类).} 形状翻转了:10.0\,Hz 独吃 \textbf{66.7\%},
+最低的 8.57\,Hz 只有 30.0\%。原因是这个集合在 8.57 与 10.0 之间留了空档,
+而 10.0 恰好压在 IAF 上 —— $\alpha$ 的加成($+19.7\%$)足以反超 1/f 给 8.57 的优势。
+\textbf{同一个被试、同一套硬件、同一个解码器,只因频率集布局不同,误判就换了落点。}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{../results/bias_diag_ssvep_20260725_150031_fbcca.png}
+\caption{\textbf{Session A(12 类,3\,s)。}左:噪声地板 $\rho_0(f)$ 与拟合幂律,
+斜率 $-0.95$ 对比 1/f 预测的 $-0.90$。中:剔除真类后的 argmax 落点,
+橙线为独立测得的 IAF。右:后部平均谱,非周期指数 1.79。}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{../results/bias_diag_ssvep_20260725_171821_fbcca.png}
+\caption{\textbf{Session B(4 类,2\,s)。}注意中图形状与 Session A 相反:
+峰落在 IAF 上而非集合最低端,因为该频率集在 8.57 与 10.0 之间留了空档。}
+\end{figure}
+
+\paragraph{IAF.} 从\textbf{无闪烁}记录测得(\cmd{cap32\_20260725\_143756\_hands-rest.npz},
+MI 范式,枕顶通道,先扣除 1/f 再取峰):$\text{IAF}=\SI{10.00}{\hertz}$,
+该段非周期指数 1.79(与 Session A 的 1.79 一致)。
+
+\begin{mdframed}[backgroundcolor=warn!8,linewidth=0pt]
+\textbf{注意:IAF 不能从 SSVEP epoch 里测。} 刺激频率集(8.0--15.7\,Hz)整个压在
+$\alpha$ 频段上,在那里找到的任何峰都是闪烁本身而不是被试的 $\alpha$。必须用无闪烁记录。
+\end{mdframed}
+
+\paragraph{两个独立量的交叉验证.} 在 solo 的 Session B 中,"偏离幂律的超出量"峰值
+(\SI{10.0}{\hertz})与独立测得的 IAF(\SI{10.00}{\hertz})对上。由于 solo 模式下
+被试注视 8.57/12/15 类时屏幕上\textbf{根本不存在 10\,Hz 闪烁},该超出量只能是内源的。
+这是"残差确实是 $\alpha$"的关键证据 —— 而且它来自\emph{唯一}一个无混淆的 session。
+
+\section{对"说话时误判"的解释}
+
+本报告的数据无法直接检验说话这一路 —— \textbf{所有数据都采于无人说话条件}。
+但它把问题大幅简化了:
+
+低频偏置\textbf{不是说话造成的},它一直在那里,量级是 $1.7\times$。说话只需要完成
+\emph{一件}事就能触发误判:\textbf{把真目标的 SSVEP 打下去}。之后本来就存在的偏置自动接管。
+这就是竞争假设 B(信号塌陷 + 低频兜底),而本报告直接证实并量化了"兜底"那一半。
+
+说话能压低真目标 SSVEP 的通路是充分成立的:(i) SSVEP 幅值受注意力调制,
+注意力撤离即下降;(ii) 若发生朝向反应(orienting saccade),哪怕 300\,ms 离开注视点,
+2\,s 窗内的 SNR 也会明显掉;(iii) 跨模态门控确实会抬高枕区 $\alpha$ —— 但按本数据,
+这一项是三者中最弱的,而且它只在目标集里\emph{恰好有一类压在 10\,Hz 附近}时才起决定作用。
+
+\section{修法(按性价比排序)}
+
+\begin{enumerate}
+\item \textbf{逐频率零假设归一化 —— 首选,今天就能上。}
+      用本报告的方法离线标定 $\mu_0(f),\sigma_0(f)$,判据换成
+      $z(f)=(\rho(f)-\mu_0(f))/\sigma_0(f)$ 再 $\arg\max$。
+      好处是\textbf{不关心偏置从哪来}:1/f、$\alpha$、滤波器响应不平、SSVEP 幅值的生理性
+      衰减,全部一起被吸收。改动约十行,可用已有数据标定,\textbf{不需要重新采集}。
+\item \textbf{窄带 SNR 取代原始 $\rho$。}
+      $\mathrm{SNR}(f)=\hat S(f)/\overline{\hat S(\text{邻近 bin},\text{排除}\pm0.4\,\text{Hz})}$,
+      多谐波求和。局部基线自动消掉平滑的 1/f 趋势,同时对宽带 $\alpha$ 鼓包也鲁棒。
+\item \textbf{频率集避开 IAF $\pm1.5$\,Hz。} 本被试 IAF=10.00,故\textbf{应避开 8.5--11.5\,Hz}。
+      本项目现用的 \cmd{FREQS4}$=[8.571,10,12,15]$ 里\textbf{有两个落在这个区间内},
+      其中 10.0 正中靶心 —— Session B 的 66.7\% 误判落点就是直接后果。建议改为
+      12--15\,Hz 区间的刷新率整除频率。
+\item \textbf{引入相位:TRCA / TDCA / JFPM。} SSVEP 锁相于刺激,自发 $\alpha$ 相位随机;
+      个体模板跨试次平均会压掉非锁相成分,而正弦参考的 CCA 对相位完全无感。
+      \textbf{前提是先解决本项目已知的相位对齐问题}(墙钟切 epoch 导致 PLV 仅 0.10--0.40),
+      否则模板类方法反而更差。
+\item \textbf{谐波一致性门限 + top1/top2 比值门限,输出 idle。}
+      $\alpha$/1/f 冒充时 $\rho_1$ 独大而 $\rho_2,\rho_3$ 贴地;要求谐波证据过阈,
+      否则判"无控制"。对无人机控制,\textbf{宁可不出指令也不要误触发}。
+\item \textbf{VAD 门控(止血)。} 加一路 mic,检测到语音就抑制该窗口输出。
+      不解决算法问题,但对 A、B 两种机制都立刻有效。
+\item \textbf{重调 FBCCA 的 $a,b$。} $a{=}1.25,b{=}0.25$ 是清华 benchmark(洁净实验室、40 类)
+      调出来的。SB1 占总权重 38.7\% 且平方加权,而整个 $\alpha$ 频段都在 SB1 里。
+      改成 $a{=}0.5,b{=}0.5$ 可把 SB1 降到 26.0\%。用已有数据扫一遍即可。
+\end{enumerate}
+
+\section{局限}
+
+\begin{itemize}
+\item 本报告的数据\textbf{不含说话条件},故只证实了"兜底"机制,未直接验证跨模态通路。
+      要验证需要 mic + VAD,把 speech onset 时间戳打进事件通道,再看误判相对 onset 的
+      时间分布(跨模态 $\alpha$ 上升潜伏期通常在 300--800\,ms)。
+\item IAF 测自睁眼 MI 记录,不是标准的闭眼 60\,s。闭眼测量会更可靠,建议补一次。
+\item 本报告分析的是 EEG\_Drone 的 2--3\,s 系统;出问题的是另一台机器上的 4--5\,s 系统,
+      其频率集、窗长、通道选择、判决逻辑\textbf{均未知}。1/f 机制与这些参数无关,
+      必然存在;但\emph{误判具体落在哪一档}取决于该系统的频率集相对 IAF=10.00\,Hz 的位置。
+\item Session A 的 FBCCA 准确率仅 13.3\%,该 session 本身信噪比很差(正弦波形、小色块)。
+      这使它成为\emph{很好}的噪声地板估计,但其绝对准确率不代表系统上限。
+\item \textbf{$\alpha$ 部分的证据只有一个 session(B,$n=60$)支撑},因为 A 存在 solo 混淆。
+      $+19.7\%$ 这个数值应视作\emph{单次估计}而非稳定量。补一次 solo 模式、
+      且频率集刻意跨过 IAF 的采集即可加固(或推翻)这一条。
+\item 本报告用的 10 个后部通道是当时 \cmd{calibrate.py} 唯一存下来的;
+      现已改为全 32 导保存,后续可在整个 montage 上重做本分析。
+\end{itemize}
+
+\end{document}

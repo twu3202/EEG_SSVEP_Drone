@@ -1,0 +1,99 @@
+<!-- DJI Tello — hand-written MJCF at the real vehicle's dimensions and mass.
+     Body 98 x 92.5 x 41 mm, ~80 g with battery, 3" props, white shell with prop guards
+     (matches the standard white Tello). No official Tello MuJoCo model exists; the Gazebo
+     one (clydemcqueen/tello_ros) needs ROS2 Foxy + Gazebo Classic, both EOL, so this is a
+     from-scratch MJCF sized from the published spec.
+
+     Actuators are 4 rotor thrusts (site-attached, +z in body frame) plus per-rotor yaw
+     reaction torque — i.e. a real quadrotor, flown by the controller in sim_mujoco.py. -->
+<mujoco model="tello">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" density="1.225" viscosity="1.8e-5" integrator="RK4"/>
+
+  <visual>
+    <headlight ambient="0.55 0.55 0.55" diffuse="0.5 0.5 0.5" specular="0.1 0.1 0.1"/>
+    <rgba haze="0.88 0.91 0.95 1"/>
+  </visual>
+
+  <default>
+    <default class="shell">
+      <geom type="box" material="white" contype="1" conaffinity="1"/>
+    </default>
+    <default class="guard">
+      <geom type="cylinder" material="dark" contype="1" conaffinity="1" mass="0.002"/>
+    </default>
+    <default class="prop">
+      <geom type="cylinder" material="dark" contype="0" conaffinity="0" mass="0.001"/>
+    </default>
+  </default>
+
+  <asset>
+    <material name="white" rgba="0.95 0.95 0.96 1"/>
+    <material name="dark"  rgba="0.15 0.16 0.18 1"/>
+    <material name="lens"  rgba="0.1 0.15 0.3 1"/>
+    <material name="grid"  rgba="0.82 0.84 0.87 1"/>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.75 0.83 0.92"
+             rgb2="0.95 0.96 0.98" width="256" height="256"/>
+    <texture name="floor" type="2d" builtin="checker" rgb1="0.86 0.88 0.91"
+             rgb2="0.94 0.95 0.97" width="512" height="512"/>
+    <material name="floormat" texture="floor" texrepeat="12 12" reflectance="0.05"/>
+  </asset>
+
+  <worldbody>
+    <light name="top" pos="0 0 4" dir="0 0 -1" diffuse="0.7 0.7 0.7"/>
+    <light name="side" pos="3 -3 3" dir="-0.5 0.5 -0.6" diffuse="0.35 0.35 0.35"/>
+    <geom name="ground" type="plane" size="12 12 0.1" material="floormat"/>
+
+    <!-- visual landmarks so motion is obvious in the viewer -->
+    <geom name="mark_fwd"   type="box" pos=" 3  0 0.005" size="0.35 0.04 0.005" rgba="0.2 0.6 0.3 1"/>
+    <geom name="mark_right" type="box" pos=" 0  -3 0.005" size="0.04 0.35 0.005" rgba="0.75 0.25 0.25 1"/>
+
+    <body name="tello" pos="0 0 0.05">
+      <freejoint name="root"/>
+      <!-- shell: 98 x 92.5 x 41 mm -> half-extents in metres. ~80 g total -->
+      <geom class="shell" name="body" size="0.049 0.04625 0.0205" mass="0.062"/>
+      <geom class="shell" name="cam" pos="0.050 0 0.004" size="0.004 0.012 0.008" material="lens" mass="0.002"/>
+      <site name="imu" pos="0 0 0"/>
+      <!-- forward-facing FPV camera (the real Tello streams 720p from here) -->
+      <camera name="fpv" pos="0.055 0 0.005" xyaxes="0 -1 0  0 0 1" fovy="82"/>
+      <camera name="chase" pos="-0.9 0 0.35" xyaxes="0 -1 0  0.35 0 0.94" mode="trackcom"/>
+
+      <!-- 4 arms + rotors + prop guards. Motor order: FL, FR, BR, BL (x forward, y left) -->
+      <body name="m_fl" pos=" 0.0455  0.0455 0.012">
+        <geom class="prop" size="0.038 0.002" mass="0.002"/>
+        <geom class="guard" size="0.046 0.0025" pos="0 0 0.004"/>
+        <site name="s_fl" pos="0 0 0" zaxis="0 0 1"/>
+      </body>
+      <body name="m_fr" pos=" 0.0455 -0.0455 0.012">
+        <geom class="prop" size="0.038 0.002" mass="0.002"/>
+        <geom class="guard" size="0.046 0.0025" pos="0 0 0.004"/>
+        <site name="s_fr" pos="0 0 0" zaxis="0 0 1"/>
+      </body>
+      <body name="m_br" pos="-0.0455 -0.0455 0.012">
+        <geom class="prop" size="0.038 0.002" mass="0.002"/>
+        <geom class="guard" size="0.046 0.0025" pos="0 0 0.004"/>
+        <site name="s_br" pos="0 0 0" zaxis="0 0 1"/>
+      </body>
+      <body name="m_bl" pos="-0.0455  0.0455 0.012">
+        <geom class="prop" size="0.038 0.002" mass="0.002"/>
+        <geom class="guard" size="0.046 0.0025" pos="0 0 0.004"/>
+        <site name="s_bl" pos="0 0 0" zaxis="0 0 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- rotor thrust along body +z; ~0.8 N each is plenty for an 80 g craft (hover ≈ 0.196 N) -->
+    <general name="t_fl" site="s_fl" ctrlrange="0 0.8" gear="0 0 1 0 0  0.0075"/>
+    <general name="t_fr" site="s_fr" ctrlrange="0 0.8" gear="0 0 1 0 0 -0.0075"/>
+    <general name="t_br" site="s_br" ctrlrange="0 0.8" gear="0 0 1 0 0  0.0075"/>
+    <general name="t_bl" site="s_bl" ctrlrange="0 0.8" gear="0 0 1 0 0 -0.0075"/>
+  </actuator>
+
+  <sensor>
+    <framepos name="pos" objtype="site" objname="imu"/>
+    <framequat name="quat" objtype="site" objname="imu"/>
+    <framelinvel name="vel" objtype="site" objname="imu"/>
+    <frameangvel name="gyro" objtype="site" objname="imu"/>
+  </sensor>
+</mujoco>

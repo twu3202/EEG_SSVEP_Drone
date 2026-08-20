@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Plan B: capture on the glasses so the phone leaves the loop. The stock shutter button
+         is unreachable (YodaOS intercepts it), so the temple touchpad triggers this instead. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <application
+        android:label="SSVEP Probe"
+        android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+
+        <!-- No forced orientation. Rokid documents the surface as 480x640 with the usable
+             content band at y in [80,560]; forcing landscape would swap those axes and put
+             the tiles outside the band. Take whatever the system gives and lay out from the
+             measured width/height. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Deeplink entry, so the probe can be CONFIGURED from the phone with no cable.
+                 CXR-L's openApp(activityName:url:) prefers `url` when it is non-empty and
+                 launches it as a deeplink, so from iOS you can send e.g.
+                   ssvepprobe://run?freqs=8.571,10,12,15&targets=4&bright=160&seconds=60
+                 which is the only way to change frequencies without adb. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ssvepprobe" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

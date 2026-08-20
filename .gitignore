@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+# calib/*.npz  — published here on purpose
+*.zip
+third_party/
+
+# Android build output + machine-local SDK path (glasses/RokidSSVEPProbe)
+build/
+.gradle/
+.kotlin/
+local.properties
+.idea/
